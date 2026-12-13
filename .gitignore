@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+run6.log
+moh6_matches.csv

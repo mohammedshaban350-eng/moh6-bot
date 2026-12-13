@@ -1,0 +1,63 @@
+name: MOH6 4H Scan
+
+on:
+  schedule:
+    # شمعة 4 ساعات بتقفل عند 00/04/08/12/16/20 UTC — بنفحص بعدها بـ 5 دقايق
+    - cron: "5 0,4,8,12,16,20 * * *"
+  workflow_dispatch:
+    inputs:
+      trend_mode:
+        description: "downtrend | prev_red | ema20 | ema50 | off"
+        required: false
+        default: "downtrend"
+      sweep_mode:
+        description: "low (إلزامي) | mark (علامة بس)"
+        required: false
+        default: "low"
+      lookback:
+        description: "عدد شموع قياس الترند الهابط"
+        required: false
+        default: "6"
+      min_drop_pct:
+        description: "أقل نسبة هبوط في الترند %"
+        required: false
+        default: "0.5"
+      no_telegram:
+        description: "true = بدون إرسال تليجرام"
+        required: false
+        default: "false"
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run MOH6 scan
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PYTHONIOENCODING: utf-8
+          BINANCE_BASE: https://data-api.binance.vision
+          TREND_MODE: ${{ github.event.inputs.trend_mode || 'downtrend' }}
+          SWEEP_MODE: ${{ github.event.inputs.sweep_mode || 'low' }}
+          LOOKBACK: ${{ github.event.inputs.lookback || '6' }}
+          MIN_DROP_PCT: ${{ github.event.inputs.min_drop_pct || '0.5' }}
+          NO_TELEGRAM: ${{ github.event.inputs.no_telegram || 'false' }}
+        run: |
+          ARGS="--trend-mode $TREND_MODE --sweep-mode $SWEEP_MODE --lookback $LOOKBACK --min-drop-pct $MIN_DROP_PCT"
+          if [ "$NO_TELEGRAM" = "true" ]; then ARGS="$ARGS --no-telegram"; fi
+          python -X utf8 scan_moh6.py $ARGS
+
+      - name: Upload results CSV
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: moh6-matches
+          path: moh6_matches.csv
+          if-no-files-found: ignore
