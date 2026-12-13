@@ -1,4 +1,7 @@
 __pycache__/
 *.pyc
+*.log
 run6.log
 moh6_matches.csv
+diag6.py
+send6.py
